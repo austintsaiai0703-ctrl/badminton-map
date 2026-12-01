@@ -48,6 +48,7 @@
   <div class="sidebar">
     <div class="filters">
       <input type="text" id="search" placeholder="搜尋場館名稱 / 地址..." oninput="renderList()">
+      <input type="date" id="datePicker" onchange="renderList()" style="background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-size:13px;width:100%">
       <div class="row">
         <select id="filterLevel" onchange="renderList()"><option value="">所有程度</option><option value="新手">新手</option><option value="初階">初階</option><option value="中階">中階</option><option value="高階">高階</option></select>
         <select id="filterPrice" onchange="renderList()"><option value="">所有價格</option><option value="300">≤300/時</option><option value="400">≤400/時</option><option value="500">≤500/時</option></select>
