@@ -1,1 +1,359 @@
-test content
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>羽球地圖 — 新竹・桃園場地查詢</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+  :root { --bg:#0f1419; --panel:#1a2230; --panel2:#222d3d; --accent:#22c55e; --accent2:#3b82f6; --warn:#f59e0b; --danger:#ef4444; --text:#e6edf3; --muted:#94a3b8; --border:#2d3a4f; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,"Segoe UI","Microsoft JhengHei","PingFang TC",sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  header { background:var(--panel); padding:12px 16px; display:flex; align-items:center; gap:16px; border-bottom:1px solid var(--border); flex-shrink:0; }
+  header h1 { font-size:18px; font-weight:700; color:var(--accent); }
+  header .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .layout { display:flex; flex:1; overflow:hidden; }
+  .sidebar { width:390px; background:var(--panel); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+  .tabs { display:flex; border-bottom:1px solid var(--border); flex-shrink:0; }
+  .tab { flex:1; padding:10px; text-align:center; cursor:pointer; color:var(--muted); font-size:13px; font-weight:600; border-bottom:2px solid transparent; }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .date-bar { padding:8px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; flex-shrink:0; }
+  .date-bar label { font-size:12px; color:var(--muted); white-space:nowrap; }
+  .date-bar input { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:6px 8px; border-radius:6px; font-size:13px; flex:1; }
+  .filters { padding:12px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
+  .filters input,.filters select { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:8px 10px; border-radius:6px; font-size:13px; width:100%; }
+  .filters .row { display:flex; gap:8px; }
+  .filters .row > * { flex:1; min-width:0; }
+  .list { flex:1; overflow-y:auto; padding:8px; }
+  .stats { padding:8px 12px; border-bottom:1px solid var(--border); font-size:11px; color:var(--muted); flex-shrink:0; }
+  .stats b { color:var(--text); }
+  .card { background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:8px; cursor:pointer; transition:transform .15s,border-color .15s; }
+  .card:hover { transform:translateY(-1px); border-color:var(--accent); }
+  .card.selected { border-color:var(--accent); box-shadow:0 0 0 2px rgba(34,197,94,.25); }
+  .card h3 { font-size:14px; margin-bottom:4px; }
+  .card .meta { font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:11px; font-weight:600; }
+  .badge.price { background:rgba(59,130,246,.15); color:#93c5fd; }
+  .badge.open { background:rgba(34,197,94,.15); color:#86efac; }
+  .badge.full { background:rgba(239,68,68,.15); color:#fca5a5; }
+  .badge.level { background:rgba(245,158,11,.15); color:#fcd34d; }
+  .badge.date { background:rgba(168,85,247,.15); color:#d8b4fe; }
+  .badge.off { background:rgba(245,158,11,.15); color:#fcd34d; }
+  .slots { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .slot { font-size:11px; padding:3px 7px; border-radius:4px; background:var(--bg); border:1px solid var(--border); }
+  .slot.avail { border-color:var(--accent); color:var(--accent); }
+  .slot.taken { color:var(--muted); text-decoration:line-through; opacity:.5; }
+  .map-wrap { flex:1; position:relative; }
+  #map { height:100%; width:100%; }
+  .legend { position:absolute; bottom:16px; right:16px; background:var(--panel); padding:10px 12px; border-radius:8px; border:1px solid var(--border); font-size:12px; z-index:1000; }
+  .legend div { display:flex; align-items:center; gap:6px; margin:3px 0; }
+  .dot { width:10px; height:10px; border-radius:50%; }
+  .match-card { background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:8px; }
+  .match-card h4 { font-size:13px; margin-bottom:4px; }
+  .match-card .meta { font-size:11px; color:var(--muted); }
+  .btn { background:var(--accent); color:#000; border:none; padding:8px 12px; border-radius:6px; font-weight:600; cursor:pointer; font-size:12px; }
+  .btn.secondary { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
+  .btn.full { width:100%; }
+  .detail { padding:12px; }
+  .detail h2 { font-size:16px; margin-bottom:8px; color:var(--accent); }
+  .detail .row { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px; }
+  .detail .row span:first-child { color:var(--muted); white-space:nowrap; }
+  .detail .row span:last-child { text-align:right; }
+  .empty { text-align:center; color:var(--muted); padding:40px 20px; font-size:13px; }
+  .note { font-size:11px; color:var(--muted); padding:10px 12px; border-top:1px solid var(--border); flex-shrink:0; }
+  @media (max-width:768px) { .sidebar { width:100%; } .layout { flex-direction:column-reverse; } .map-wrap { height:42vh; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏸 羽球地圖</h1>
+    <div class="sub">新竹 + 桃園 · <span id="venueCount">–</span> 場館 · 選日期查空場 · 每小時價格</div>
+  </div>
+  <div style="margin-left:auto;display:flex;gap:8px;">
+    <button class="btn secondary" onclick="switchTab('venues')">場館</button>
+    <button class="btn secondary" onclick="switchTab('matches')">臨打</button>
+  </div>
+</header>
+<div class="layout">
+  <div class="sidebar">
+    <div class="tabs">
+      <div class="tab active" data-tab="venues" onclick="switchTab('venues')">場館</div>
+      <div class="tab" data-tab="matches" onclick="switchTab('matches')">臨打媒合</div>
+      <div class="tab" data-tab="detail" onclick="switchTab('detail')">詳情</div>
+    </div>
+    <div class="date-bar">
+      <label>📅 日期</label>
+      <input type="date" id="datePicker" onchange="onDateChange()">
+      <button class="btn secondary" onclick="setToday()">今天</button>
+    </div>
+    <div class="filters" id="filters">
+      <input type="text" id="search" placeholder="搜尋場館名稱 / 地址..." oninput="renderList()">
+      <div class="row">
+        <select id="filterLevel" onchange="renderList()">
+          <option value="">所有程度</option>
+          <option value="新手">新手</option>
+          <option value="初階">初階</option>
+          <option value="中階">中階</option>
+          <option value="高階">高階</option>
+        </select>
+        <select id="filterPrice" onchange="renderList()">
+          <option value="">所有價格</option>
+          <option value="200">≤200/時</option>
+          <option value="300">≤300/時</option>
+          <option value="400">≤400/時</option>
+          <option value="500">≤500/時</option>
+        </select>
+      </div>
+      <div class="row">
+        <select id="filterTime" onchange="renderList()">
+          <option value="">所有時段</option>
+          <option value="morning">上午</option>
+          <option value="afternoon">下午</option>
+          <option value="evening">晚上</option>
+        </select>
+        <select id="filterAvail" onchange="renderList()">
+          <option value="">全部</option>
+          <option value="avail">有空場</option>
+          <option value="offpeak">離峰特價</option>
+        </select>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="list" id="list"><div class="empty">載入場館資料中…</div></div>
+    <div class="note">價格為公開資訊整理，實際以各場館公告為準。</div>
+  </div>
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="legend">
+      <div><span class="dot" style="background:#22c55e"></span> 有空場</div>
+      <div><span class="dot" style="background:#f59e0b"></span> 僅離峰特價</div>
+      <div><span class="dot" style="background:#ef4444"></span> 已滿</div>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+let VENUES = [];
+let map = null;
+const markers = {};
+let selectedId = null;
+let currentTab = 'venues';
+
+const MATCHES = [
+  { id:1, venue:"清大羽球館", date:"12/02", time:"19:00-21:00", level:"中階", need:2, have:2, price:175, host:"阿明", note:"缺2人，程度中階以上" },
+  { id:2, venue:"竹北國民運動中心", date:"12/02", time:"20:00-22:00", level:"初階", need:4, have:2, price:80, host:"小雅", note:"新手友善，歡迎第一次" },
+  { id:3, venue:"交大羽球館", date:"12/03", time:"14:00-16:00", level:"新手", need:3, have:1, price:70, host:"大華", note:"下午場，輕鬆打" },
+  { id:4, venue:"新竹市立體育館 (羽球場)", date:"12/03", time:"19:00-21:00", level:"高階", need:2, have:4, price:100, host:"老王", note:"缺2高手，雙打" },
+  { id:5, venue:"維特運動休閒館", date:"12/04", time:"20:00-22:00", level:"高階", need:1, have:3, price:150, host:"阿傑", note:"單缺1人" },
+  { id:6, venue:"新豐明新運動中心", date:"12/04", time:"10:00-12:00", level:"初階", need:4, have:2, price:100, host:"小美", note:"週末上午場" }
+];
+
+const $ = (id) => document.getElementById(id);
+
+function localDateStr(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+const today = localDateStr(new Date());
+
+// 依日期模擬空場（示範用；之後接場館即時 API 即可）
+function getDateSlots(venue, dateStr) {
+  const base = venue.slots || [];
+  if (!dateStr) return base;
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return base;
+  const seed = (venue.id * 31 + d.getDay() * 7 + d.getDate()) % 100;
+  return base.map((s, i) => ({ t: s.t, a: ((seed + i * 13) % 3) !== 0 }));
+}
+
+function timeBucket(t) {
+  const h = parseInt(t.split(':')[0], 10);
+  if (h < 12) return 'morning';
+  if (h < 17) return 'afternoon';
+  return 'evening';
+}
+
+function markerColor(v, dateStr) {
+  const slots = getDateSlots(v, dateStr);
+  const anyAvail = slots.some(s => s.a);
+  if (!anyAvail) return '#ef4444';
+  return v.offpeak ? '#f59e0b' : '#22c55e';
+}
+
+function initMap() {
+  map = L.map('map').setView([24.86, 121.12], 10);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 18
+  }).addTo(map);
+  renderMarkers();
+}
+
+function renderMarkers() {
+  if (!map) return;
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  Object.keys(markers).forEach(k => delete markers[k]);
+  const date = $('datePicker').value;
+  VENUES.forEach(v => {
+    const color = markerColor(v, date);
+    const icon = L.divIcon({
+      html: '<div style="background:' + color + ';width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5)"></div>',
+      className: '', iconSize: [14, 14], iconAnchor: [7, 7]
+    });
+    const m = L.marker([v.lat, v.lng], { icon }).addTo(map);
+    m.bindPopup(
+      '<b>' + v.name + '</b><br>' + v.addr +
+      '<br>NT$' + v.price + '/小時 · ' + v.level +
+      '<br><button onclick="selectVenue(' + v.id + ')" style="margin-top:6px;padding:4px 8px;border:none;border-radius:4px;background:#22c55e;color:#000;cursor:pointer;font-weight:600">查看詳情</button>'
+    );
+    m.on('click', () => selectVenue(v.id));
+    markers[v.id] = m;
+  });
+}
+
+function filteredVenues() {
+  const q = $('search').value.trim().toLowerCase();
+  const lvl = $('filterLevel').value;
+  const price = $('filterPrice').value;
+  const time = $('filterTime').value;
+  const avail = $('filterAvail').value;
+  const date = $('datePicker').value;
+  return VENUES.filter(v => {
+    if (q && !v.name.toLowerCase().includes(q) && !v.addr.toLowerCase().includes(q)) return false;
+    if (lvl && v.level !== lvl) return false;
+    if (price && v.price > parseInt(price, 10)) return false;
+    const slots = getDateSlots(v, date);
+    if (time && !slots.some(s => s.a && timeBucket(s.t) === time)) return false;
+    if (avail === 'avail' && !slots.some(s => s.a)) return false;
+    if (avail === 'offpeak' && !v.offpeak) return false;
+    return true;
+  });
+}
+
+function renderList() {
+  const list = $('list');
+  if (!VENUES.length) { list.innerHTML = '<div class="empty">載入場館資料中…</div>'; return; }
+  if (currentTab === 'venues') {
+    const vs = filteredVenues();
+    const date = $('datePicker').value;
+    const availCount = vs.filter(v => getDateSlots(v, date).some(s => s.a)).length;
+    $('stats').innerHTML = '顯示 <b>' + vs.length + '</b> / ' + VENUES.length +
+      ' 場館 · 有空場 <b>' + availCount + '</b> · ' + (date ? date.slice(5).replace('-', '/') : '今日');
+    if (!vs.length) { list.innerHTML = '<div class="empty">沒有符合的場館</div>'; return; }
+    list.innerHTML = vs.map(v => {
+      const slots = getDateSlots(v, date);
+      const free = slots.filter(s => s.a).length;
+      return '<div class="card ' + (selectedId === v.id ? 'selected' : '') + '" onclick="selectVenue(' + v.id + ')">' +
+        '<h3>' + v.name + '</h3>' +
+        '<div class="meta">' +
+          '<span class="badge price">NT$' + v.price + '/時</span>' +
+          '<span class="badge level">' + v.level + '</span>' +
+          (free > 0 ? '<span class="badge open">空 ' + free + ' 時段</span>' : '<span class="badge full">已滿</span>') +
+          (v.offpeak ? '<span class="badge off">離峰特價</span>' : '') +
+          (date ? '<span class="badge date">' + date.slice(5).replace('-', '/') + '</span>' : '') +
+        '</div>' +
+        '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + v.addr + '</div>' +
+        '<div class="slots">' + slots.map(s =>
+          '<span class="slot ' + (s.a ? 'avail' : 'taken') + '">' + s.t + '</span>').join('') + '</div>' +
+      '</div>';
+    }).join('');
+  } else if (currentTab === 'matches') {
+    renderMatches();
+  } else {
+    renderDetail();
+  }
+}
+
+function renderMatches() {
+  const list = $('list');
+  $('stats').innerHTML = '臨打缺額 <b>' + MATCHES.length + '</b> 場';
+  list.innerHTML = MATCHES.map(m =>
+    '<div class="match-card">' +
+      '<h4>🏸 ' + m.venue + '</h4>' +
+      '<div class="meta">' + m.date + ' ' + m.time + ' · ' + m.level + ' · 主揪 ' + m.host + '</div>' +
+      '<div style="margin-top:6px;font-size:12px">缺 <b style="color:var(--accent)">' + m.need + '</b> 人，已 ' + m.have + ' 人 · 每人 NT$' + m.price + '</div>' +
+      '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + m.note + '</div>' +
+      '<button class="btn full" style="margin-top:8px" onclick="alert(\'已送出加入申請（MVP 示範）\')">加入臨打</button>' +
+    '</div>').join('');
+}
+
+function selectVenue(id) {
+  selectedId = id;
+  const v = VENUES.find(x => x.id === id);
+  if (!v) return;
+  switchTab('detail');
+  if (map) {
+    map.flyTo([v.lat, v.lng], 16, { duration: 0.8 });
+    if (markers[id]) markers[id].openPopup();
+  }
+}
+
+function renderDetail() {
+  const list = $('list');
+  if (!selectedId) {
+    list.innerHTML = '<div class="empty">請先從場館列表或地圖選擇一個場館</div>';
+    $('stats').innerHTML = '';
+    return;
+  }
+  const v = VENUES.find(x => x.id === selectedId);
+  if (!v) { list.innerHTML = '<div class="empty">找不到場館</div>'; return; }
+  const date = $('datePicker').value;
+  const slots = getDateSlots(v, date);
+  const free = slots.filter(s => s.a).length;
+  $('stats').innerHTML = v.name;
+  list.innerHTML = '<div class="detail">' +
+    '<h2>' + v.name + '</h2>' +
+    '<div class="row"><span>地址</span><span>' + v.addr + '</span></div>' +
+    '<div class="row"><span>類型</span><span>' + v.type + '</span></div>' +
+    '<div class="row"><span>營業時間</span><span>' + v.open + '</span></div>' +
+    '<div class="row"><span>價格</span><span>NT$' + v.price + ' / 小時</span></div>' +
+    '<div class="row"><span>建議程度</span><span>' + v.level + '</span></div>' +
+    '<div class="row"><span>電話</span><span>' + (v.phone || '—') + '</span></div>' +
+    '<div class="row"><span>離峰特價</span><span>' + (v.offpeak ? '有' : '無') + '</span></div>' +
+    '<div class="row"><span>查詢日期</span><span>' + (date || '今日') + '</span></div>' +
+    '<div style="margin-top:12px">' +
+      '<div style="font-size:13px;font-weight:600;margin-bottom:6px">空場時段（' + free + ' / ' + slots.length + ' 可用）</div>' +
+      '<div class="slots">' + slots.map(s =>
+        '<span class="slot ' + (s.a ? 'avail' : 'taken') + '">' + s.t + '</span>').join('') + '</div>' +
+    '</div>' +
+    '<button class="btn full" style="margin-top:12px" onclick="alert(\'預訂功能開發中（MVP）\')">立即預訂</button>' +
+    '<button class="btn secondary full" style="margin-top:6px" onclick="alert(\'臨打缺額刊登功能開發中\')">刊登臨打缺額</button>' +
+  '</div>';
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  $('filters').style.display = (tab === 'venues') ? '' : 'none';
+  renderList();
+}
+
+function onDateChange() {
+  renderList();
+  renderMarkers();
+}
+
+function setToday() {
+  $('datePicker').value = today;
+  onDateChange();
+}
+
+function loadData() {
+  fetch('venues.json?v=2')
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      VENUES = data;
+      $('venueCount').textContent = VENUES.length;
+      initMap();
+      renderList();
+    })
+    .catch(err => {
+      $('list').innerHTML = '<div class="empty">場館資料載入失敗：' + err.message + '<br>請確認 venues.json 是否存在。</div>';
+    });
+}
+
+$('datePicker').value = today;
+loadData();
+</script>
+</body>
+</html>
