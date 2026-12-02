@@ -157,14 +157,18 @@ function localDateStr(d) {
 }
 const today = localDateStr(new Date());
 
-// 依日期模擬空場（示範用；之後接場館即時 API 即可）
+// 依日期模擬空場與剩餘場地數（示範用；之後接場館即時 API 即可）
 function getDateSlots(venue, dateStr) {
   const base = venue.slots || [];
-  if (!dateStr) return base;
-  const d = new Date(dateStr + 'T00:00:00');
-  if (isNaN(d.getTime())) return base;
-  const seed = (venue.id * 31 + d.getDay() * 7 + d.getDate()) % 100;
-  return base.map((s, i) => ({ t: s.t, a: ((seed + i * 13) % 3) !== 0 }));
+  const d = dateStr ? new Date(dateStr + 'T00:00:00') : null;
+  const valid = d && !isNaN(d.getTime());
+  const seed = valid
+    ? (venue.id * 31 + d.getDay() * 7 + d.getDate()) % 100
+    : (venue.id * 17) % 100;
+  return base.map((s, i) => {
+    const a = valid ? ((seed + i * 13) % 3) !== 0 : !!s.a;
+    return { t: s.t, a: a, c: a ? 1 + ((seed + i * 7) % 4) : 0 };
+  });
 }
 
 function timeBucket(t) {
@@ -242,19 +246,19 @@ function renderList() {
     if (!vs.length) { list.innerHTML = '<div class="empty">沒有符合的場館</div>'; return; }
     list.innerHTML = vs.map(v => {
       const slots = getDateSlots(v, date);
-      const free = slots.filter(s => s.a).length;
+      const free = slots.reduce((n, s) => n + s.c, 0);
       return '<div class="card ' + (selectedId === v.id ? 'selected' : '') + '" onclick="selectVenue(' + v.id + ')">' +
         '<h3>' + v.name + '</h3>' +
         '<div class="meta">' +
           '<span class="badge price">NT$' + v.price + '/時</span>' +
           '<span class="badge level">' + v.level + '</span>' +
-          (free > 0 ? '<span class="badge open">空 ' + free + ' 時段</span>' : '<span class="badge full">已滿</span>') +
+          (free > 0 ? '<span class="badge open">空 ' + free + ' 場</span>' : '<span class="badge full">已滿</span>') +
           (v.offpeak ? '<span class="badge off">離峰特價</span>' : '') +
           (date ? '<span class="badge date">' + date.slice(5).replace('-', '/') + '</span>' : '') +
         '</div>' +
         '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + v.addr + '</div>' +
         '<div class="slots">' + slots.map(s =>
-          '<span class="slot ' + (s.a ? 'avail' : 'taken') + '">' + s.t + '</span>').join('') + '</div>' +
+          '<span class="slot ' + (s.a ? 'avail' : 'taken') + '">' + s.t + (s.a ? ' · ' + s.c : '') + '</span>').join('') + '</div>' +
       '</div>';
     }).join('');
   } else if (currentTab === 'matches') {
@@ -299,7 +303,7 @@ function renderDetail() {
   if (!v) { list.innerHTML = '<div class="empty">找不到場館</div>'; return; }
   const date = $('datePicker').value;
   const slots = getDateSlots(v, date);
-  const free = slots.filter(s => s.a).length;
+  const free = slots.reduce((n, s) => n + s.c, 0);
   $('stats').innerHTML = v.name;
   list.innerHTML = '<div class="detail">' +
     '<h2>' + v.name + '</h2>' +
@@ -312,9 +316,9 @@ function renderDetail() {
     '<div class="row"><span>離峰特價</span><span>' + (v.offpeak ? '有' : '無') + '</span></div>' +
     '<div class="row"><span>查詢日期</span><span>' + (date || '今日') + '</span></div>' +
     '<div style="margin-top:12px">' +
-      '<div style="font-size:13px;font-weight:600;margin-bottom:6px">空場時段（' + free + ' / ' + slots.length + ' 可用）</div>' +
+      '<div style="font-size:13px;font-weight:600;margin-bottom:6px">空場時段（' + slots.filter(s => s.a).length + ' / ' + slots.length + ' 時段可用 · 共 ' + free + ' 個空場）</div>' +
       '<div class="slots">' + slots.map(s =>
-        '<span class="slot ' + (s.a ? 'avail' : 'taken') + '">' + s.t + '</span>').join('') + '</div>' +
+        '<span class="slot ' + (s.a ? 'avail' : 'taken') + '">' + s.t + (s.a ? ' · ' + s.c : '') + '</span>').join('') + '</div>' +
     '</div>' +
     '<button class="btn full" style="margin-top:12px" onclick="alert(\'預訂功能開發中（MVP）\')">立即預訂</button>' +
     '<button class="btn secondary full" style="margin-top:6px" onclick="alert(\'臨打缺額刊登功能開發中\')">刊登臨打缺額</button>' +
