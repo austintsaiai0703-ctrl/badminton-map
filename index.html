@@ -12,6 +12,12 @@
   header { background:var(--panel); padding:12px 16px; display:flex; align-items:center; gap:16px; border-bottom:1px solid var(--border); flex-shrink:0; }
   header h1 { font-size:18px; font-weight:700; color:var(--accent); }
   header .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .head-actions { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  .head-tab { font-size:15px; padding:10px 20px; border-radius:10px; font-weight:700; cursor:pointer; white-space:nowrap; transition:all .15s; }
+  .head-tab.venues { background:var(--accent); color:#04170c; border:2px solid var(--accent); }
+  .head-tab.venues.off { background:transparent; color:#86efac; }
+  .head-tab.matches { background:transparent; color:#fbbf24; border:2px solid var(--warn); }
+  .head-tab.matches.on { background:rgba(245,158,11,.18); }
   .layout { display:flex; flex:1; overflow:hidden; }
   .sidebar { width:390px; background:var(--panel); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
   .tabs { display:flex; border-bottom:1px solid var(--border); flex-shrink:0; }
@@ -19,7 +25,7 @@
   .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
   .date-bar { padding:8px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; flex-shrink:0; }
   .date-bar label { font-size:12px; color:var(--muted); white-space:nowrap; }
-  .date-bar input { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:6px 8px; border-radius:6px; font-size:13px; flex:1; }
+  .date-bar input { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:6px 8px; border-radius:6px; font-size:13px; flex:1; min-width:0; }
   .filters { padding:12px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
   .filters input,.filters select { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:8px 10px; border-radius:6px; font-size:13px; width:100%; }
   .filters .row { display:flex; gap:8px; }
@@ -62,7 +68,33 @@
   .detail .row span:last-child { text-align:right; }
   .empty { text-align:center; color:var(--muted); padding:40px 20px; font-size:13px; }
   .note { font-size:11px; color:var(--muted); padding:10px 12px; border-top:1px solid var(--border); flex-shrink:0; }
-  @media (max-width:768px) { .sidebar { width:100%; } .layout { flex-direction:column-reverse; } .map-wrap { height:42vh; } }
+  .level-row { display:flex; align-items:center; gap:8px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
+  .level-row .lbl { font-size:12px; color:var(--muted); }
+  .level-chip { font-size:13px; font-weight:700; color:#fcd34d; }
+  .level-row .btn { margin-left:auto; padding:5px 10px; font-size:11px; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%,16px); background:#22c55e; color:#04170c; font-size:13px; font-weight:700; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:all .25s; z-index:4000; box-shadow:0 6px 20px rgba(0,0,0,.4); }
+  .toast.show { opacity:1; transform:translate(-50%,0); }
+  .modal { position:fixed; inset:0; background:rgba(4,8,12,.72); display:none; align-items:center; justify-content:center; padding:16px; z-index:5000; }
+  .modal.show { display:flex; }
+  .sheet { width:min(560px,100%); max-height:88vh; overflow-y:auto; background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; }
+  .sheet h2 { font-size:17px; color:var(--accent); margin-bottom:4px; }
+  .sheet .hint { font-size:12px; color:var(--muted); margin-bottom:14px; }
+  .q { margin-bottom:14px; }
+  .q p { font-size:13px; font-weight:600; margin-bottom:6px; }
+  .q label { display:block; font-size:12px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; margin-bottom:6px; cursor:pointer; }
+  .q label:has(input:checked) { border-color:var(--accent); background:rgba(34,197,94,.08); }
+  .q input { margin-right:8px; accent-color:#22c55e; }
+  .result-level { font-size:34px; font-weight:800; color:#fcd34d; text-align:center; margin:6px 0 2px; }
+  .result-band { text-align:center; font-size:15px; font-weight:700; color:var(--text); margin-bottom:10px; }
+  .result-desc { font-size:12px; color:var(--muted); line-height:1.6; text-align:center; margin-bottom:10px; }
+  @media (max-width:768px) {
+    .sidebar { width:100%; }
+    .layout { flex-direction:column-reverse; }
+    .map-wrap { height:42vh; }
+    header { flex-wrap:wrap; gap:8px; }
+    .head-actions { width:100%; margin-left:0; }
+    .head-tab { flex:1; font-size:14px; padding:9px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -71,9 +103,9 @@
     <h1>🏸 羽球地圖</h1>
     <div class="sub">新竹 + 桃園 · <span id="venueCount">–</span> 場館 · 選日期查空場 · 每小時價格</div>
   </div>
-  <div style="margin-left:auto;display:flex;gap:8px;">
-    <button class="btn secondary" onclick="switchTab('venues')">場館</button>
-    <button class="btn secondary" onclick="switchTab('matches')">臨打</button>
+  <div class="head-actions">
+    <button class="head-tab venues" id="headVenues" onclick="switchTab('venues')">🏟️ 場館</button>
+    <button class="head-tab matches" id="headMatches" onclick="switchTab('matches')">🏸 臨打</button>
   </div>
 </header>
 <div class="layout">
@@ -84,26 +116,25 @@
       <div class="tab" data-tab="detail" onclick="switchTab('detail')">詳情</div>
     </div>
     <div class="date-bar">
-      <label>📅 日期</label>
-      <input type="date" id="datePicker" onchange="onDateChange()">
+      <label for="datePicker">📅 日期</label>
+      <input type="date" id="datePicker" onchange="onDateChange()" oninput="onDateChange()">
       <button class="btn secondary" onclick="setToday()">今天</button>
+      <button class="btn" onclick="applyQuery()">查詢</button>
     </div>
     <div class="filters" id="filters">
       <input type="text" id="search" placeholder="搜尋場館名稱 / 地址..." oninput="renderList()">
       <div class="row">
-        <select id="filterLevel" onchange="renderList()">
-          <option value="">所有程度</option>
-          <option value="新手">新手</option>
-          <option value="初階">初階</option>
-          <option value="中階">中階</option>
-          <option value="高階">高階</option>
-        </select>
         <select id="filterPrice" onchange="renderList()">
           <option value="">所有價格</option>
           <option value="200">≤200/時</option>
           <option value="300">≤300/時</option>
           <option value="400">≤400/時</option>
           <option value="500">≤500/時</option>
+        </select>
+        <select id="filterAvail" onchange="renderList()">
+          <option value="">全部</option>
+          <option value="avail">有空場</option>
+          <option value="offpeak">離峰特價</option>
         </select>
       </div>
       <div class="row">
@@ -113,16 +144,36 @@
           <option value="afternoon">下午</option>
           <option value="evening">晚上</option>
         </select>
-        <select id="filterAvail" onchange="renderList()">
-          <option value="">全部</option>
-          <option value="avail">有空場</option>
-          <option value="offpeak">離峰特價</option>
+      </div>
+    </div>
+    <div class="filters" id="matchFilters" style="display:none">
+      <div class="level-row">
+        <span class="lbl">我的程度</span>
+        <span class="level-chip" id="myLevelChip">未設定</span>
+        <button class="btn secondary" onclick="openQuiz()">10 題測驗</button>
+      </div>
+      <div class="row">
+        <select id="matchLevel" onchange="renderList()">
+          <option value="">所有程度</option>
+          <option value="near">我的程度 ±2</option>
+          <option value="1-3">新手階 Lv.1–3</option>
+          <option value="4-5">初階 Lv.4–5</option>
+          <option value="6-7">初中階 Lv.6–7</option>
+          <option value="8-9">中階 Lv.8–9</option>
+          <option value="10-12">中進階 Lv.10–12</option>
+          <option value="13-15">高階 Lv.13–15</option>
+        </select>
+        <select id="matchTime" onchange="renderList()">
+          <option value="">所有時段</option>
+          <option value="morning">上午</option>
+          <option value="afternoon">下午</option>
+          <option value="evening">晚上</option>
         </select>
       </div>
     </div>
     <div class="stats" id="stats"></div>
     <div class="list" id="list"><div class="empty">載入場館資料中…</div></div>
-    <div class="note">價格為公開資訊整理，標「洽詢」者場館未公開場地費；空場時段為示意，尚未串接場館即時預約系統。</div>
+    <div class="note">價格為公開資訊整理，標「洽詢」者場館未公開場地費；空場時段與臨打場次為示意，尚未串接場館即時預約系統。</div>
   </div>
   <div class="map-wrap">
     <div id="map"></div>
@@ -133,6 +184,14 @@
     </div>
   </div>
 </div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="quizModal">
+  <div class="sheet">
+    <div id="quizBody"></div>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
 let VENUES = [];
@@ -140,14 +199,49 @@ let map = null;
 const markers = {};
 let selectedId = null;
 let currentTab = 'venues';
+let quizAnswers = {};
+
+const LEVELS = [
+  null,
+  { n:1,  band:'新手階', desc:'剛接觸羽球，正在熟悉比賽規則與基本握拍。' },
+  { n:2,  band:'新手階', desc:'中場距離可來回約 10 拍，發球有一半以上成功率。' },
+  { n:3,  band:'新手階', desc:'定點有一半可打到 2/3 場後，發球有九成以上成功率。' },
+  { n:4,  band:'初階',   desc:'握拍正確，長球定點可打到後場，會基本平推。' },
+  { n:5,  band:'初階',   desc:'略懂基本腳步，非受迫時基本球路已有一定表現。' },
+  { n:6,  band:'初中階', desc:'懂基本輪轉，開始會殺球與切球，移動長球可到中後場。' },
+  { n:7,  band:'初中階', desc:'殺球、切球、長球成功率約七成，有基本防守能力。' },
+  { n:8,  band:'中階',   desc:'有基本戰術與打點，熟悉輪轉，切殺長吊約七成準確。' },
+  { n:9,  band:'中階',   desc:'三種以上球路有九成準確度，防守開始有變化。' },
+  { n:10, band:'中進階', desc:'輪轉熟練能活用，策略與打點可以有效得分。' },
+  { n:11, band:'中進階', desc:'切殺長吊準確，發力、速度與策略兼具，防守有威脅。' },
+  { n:12, band:'中進階', desc:'移位高速靈敏，殺切吊具高強度侵略性。' },
+  { n:13, band:'高階',   desc:'各種球路穩定熟練，防守無死角，球速快、質量高。' },
+  { n:14, band:'高階',   desc:'戰術組織與爆發力屬上等，校隊前段／體保／社會甲組。' },
+  { n:15, band:'高階',   desc:'接近職業級，球路、戰術、步法純熟並有個人風格。' }
+];
+
+const BAND_COLOR = { '新手階':'#22c55e', '初階':'#f472b6', '初中階':'#fb923c', '中階':'#facc15', '中進階':'#38bdf8', '高階':'#a78bfa' };
+
+const QUESTIONS = [
+  { q:'你的球齡大約多久？', o:['不到 1 年','1–3 年','3–5 年','5 年以上'] },
+  { q:'你對比賽規則與計分方式熟悉嗎？', o:['不太清楚','大致了解','熟悉，偶爾比賽','熟悉，經常參加比賽'] },
+  { q:'正手高遠球可以打到哪裡？', o:['常常打不到後場','定點可以到後場','移動中也能到後場','穩定到後場且能控制落點'] },
+  { q:'發球的穩定度如何？', o:['經常失誤','大約一半成功','九成以上成功','能控制長球與短球'] },
+  { q:'基本步伐（米字步）熟練嗎？', o:['沒有概念','略懂，但常來不及','大致能移動到位','移位快又靈敏'] },
+  { q:'殺球與切球的把握度？', o:['還不會','偶爾成功','約七成成功','具威力且能搭配多種球路'] },
+  { q:'網前小球與搓球的表現？', o:['常掛網','可以搓過網','能控制小球落點','能搓、能勾，有變化'] },
+  { q:'雙打輪轉與站位概念？', o:['不太懂','知道概念但常卡住','輪轉順暢','能依戰術調整站位'] },
+  { q:'面對對方殺球的防守？', o:['經常接不住','偶爾能擋回','有基本防守','防守穩定且有變化'] },
+  { q:'比賽經驗大約到哪裡？', o:['沒有比賽經驗','打過友誼賽','參加過社會組或盃賽','校隊／體保／甲組層級'] }
+];
 
 const MATCHES = [
-  { id:1, venue:"清大羽球館", date:"12/02", time:"19:00-21:00", level:"中階", need:2, have:2, price:175, host:"阿明", note:"缺2人，程度中階以上" },
-  { id:2, venue:"竹北國民運動中心", date:"12/02", time:"20:00-22:00", level:"初階", need:4, have:2, price:80, host:"小雅", note:"新手友善，歡迎第一次" },
-  { id:3, venue:"交大羽球館", date:"12/03", time:"14:00-16:00", level:"新手", need:3, have:1, price:70, host:"大華", note:"下午場，輕鬆打" },
-  { id:4, venue:"新竹市立體育館 (羽球場)", date:"12/03", time:"19:00-21:00", level:"高階", need:2, have:4, price:100, host:"老王", note:"缺2高手，雙打" },
-  { id:5, venue:"維特運動休閒館", date:"12/04", time:"20:00-22:00", level:"高階", need:1, have:3, price:150, host:"阿傑", note:"單缺1人" },
-  { id:6, venue:"新豐明新運動中心", date:"12/04", time:"10:00-12:00", level:"初階", need:4, have:2, price:100, host:"小美", note:"週末上午場" }
+  { id:1, venue:'清大羽球館', date:'2026-12-03', time:'19:00-21:00', levelNum:7, need:2, have:2, price:175, host:'阿明', note:'缺 2 人，程度初中階' },
+  { id:2, venue:'竹北國民運動中心', date:'2026-12-03', time:'20:00-22:00', levelNum:4, need:4, have:2, price:80, host:'小雅', note:'新手友善，歡迎第一次' },
+  { id:3, venue:'交大羽球館', date:'2026-12-04', time:'14:00-16:00', levelNum:6, need:3, have:1, price:70, host:'大華', note:'下午場，輕鬆打' },
+  { id:4, venue:'新竹市立體育館 (羽球場)', date:'2026-12-04', time:'19:00-21:00', levelNum:11, need:2, have:4, price:100, host:'老王', note:'缺 2 位中進階，雙打' },
+  { id:5, venue:'維特運動休閒館', date:'2026-12-05', time:'20:00-22:00', levelNum:13, need:1, have:3, price:150, host:'阿傑', note:'單缺 1 人，高階場' },
+  { id:6, venue:'新豐明新運動中心', date:'2026-12-05', time:'10:00-12:00', levelNum:5, need:4, have:2, price:100, host:'小美', note:'週末上午場' }
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -158,7 +252,6 @@ function localDateStr(d) {
 }
 const today = localDateStr(new Date());
 
-// 依日期模擬空場與剩餘場地數（示範用；之後接場館即時 API 即可）
 function getDateSlots(venue, dateStr) {
   const base = venue.slots || [];
   const d = dateStr ? new Date(dateStr + 'T00:00:00') : null;
@@ -202,13 +295,13 @@ function renderMarkers() {
   VENUES.forEach(v => {
     const color = markerColor(v, date);
     const icon = L.divIcon({
-      html: '<div style="background:' + color + ';width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5)"></div>',
-      className: '', iconSize: [14, 14], iconAnchor: [7, 7]
+      html: '<div style="background:' + color + ';width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5)"></div>',
+      className: '', iconSize: [16, 16], iconAnchor: [8, 8]
     });
     const m = L.marker([v.lat, v.lng], { icon }).addTo(map);
     m.bindPopup(
       '<b>' + v.name + '</b><br>' + v.addr +
-      '<br>NT$' + v.price + '/小時 · ' + v.level +
+      '<br>' + (v.price == null ? '場地費洽詢' : 'NT$' + v.price + '/小時') +
       '<br><button onclick="selectVenue(' + v.id + ')" style="margin-top:6px;padding:4px 8px;border:none;border-radius:4px;background:#22c55e;color:#000;cursor:pointer;font-weight:600">查看詳情</button>'
     );
     m.on('click', () => selectVenue(v.id));
@@ -218,14 +311,12 @@ function renderMarkers() {
 
 function filteredVenues() {
   const q = $('search').value.trim().toLowerCase();
-  const lvl = $('filterLevel').value;
   const price = $('filterPrice').value;
   const time = $('filterTime').value;
   const avail = $('filterAvail').value;
   const date = $('datePicker').value;
   return VENUES.filter(v => {
     if (q && !v.name.toLowerCase().includes(q) && !v.addr.toLowerCase().includes(q)) return false;
-    if (lvl && v.level !== lvl) return false;
     if (price && (v.price == null || v.price > parseInt(price, 10))) return false;
     const slots = getDateSlots(v, date);
     if (time && !slots.some(s => s.a && timeBucket(s.t) === time)) return false;
@@ -233,6 +324,12 @@ function filteredVenues() {
     if (avail === 'offpeak' && !v.offpeak) return false;
     return true;
   });
+}
+
+function levelBadge(n) {
+  const lv = LEVELS[n];
+  if (!lv) return '';
+  return '<span class="badge level" style="background:' + BAND_COLOR[lv.band] + '22;color:' + BAND_COLOR[lv.band] + '">Lv.' + n + ' ' + lv.band + '</span>';
 }
 
 function renderList() {
@@ -254,7 +351,6 @@ function renderList() {
           (v.price == null
             ? '<span class="badge ask">場地費洽詢</span>'
             : '<span class="badge price">NT$' + v.price + '/時</span>') +
-          '<span class="badge level">' + v.level + '</span>' +
           (free > 0 ? '<span class="badge open">空 ' + free + ' 場</span>' : '<span class="badge full">已滿</span>') +
           (v.offpeak ? '<span class="badge off">離峰特價</span>' : '') +
           (date ? '<span class="badge date">' + date.slice(5).replace('-', '/') + '</span>' : '') +
@@ -271,14 +367,51 @@ function renderList() {
   }
 }
 
+function nearLevels() {
+  const mine = getUserLevel();
+  if (!mine) return null;
+  return [Math.max(1, mine - 2), Math.min(15, mine + 2)];
+}
+
+function filteredMatches() {
+  const date = $('datePicker').value;
+  const lvl = $('matchLevel').value;
+  const time = $('matchTime').value;
+  const near = nearLevels();
+  const range = lvl === 'near' ? near : (lvl ? lvl.split('-').map(Number) : null);
+  return MATCHES.filter(m => {
+    if (date && m.date !== date) return false;
+    if (range && (m.levelNum < range[0] || m.levelNum > range[1])) return false;
+    if (time && timeBucket(m.time.split('-')[0]) !== time) return false;
+    return true;
+  });
+}
+
 function renderMatches() {
   const list = $('list');
-  $('stats').innerHTML = '臨打缺額 <b>' + MATCHES.length + '</b> 場';
-  list.innerHTML = MATCHES.map(m =>
+  const ms = filteredMatches();
+  const date = $('datePicker').value;
+  const lvl = $('matchLevel').value;
+  let scope = date ? date.slice(5).replace('-', '/') : '所有日期';
+  if (lvl === 'near') {
+    const n = nearLevels();
+    scope += n ? ' · 我的程度 Lv.' + n[0] + '–' + n[1] : ' · 請先做程度測驗';
+  } else if (lvl) {
+    scope += ' · Lv.' + lvl.replace('-', '–');
+  }
+  $('stats').innerHTML = '臨打缺額 <b>' + ms.length + '</b> 場 · ' + scope;
+  if (!ms.length) {
+    list.innerHTML = '<div class="empty">這天沒有符合的臨打場次😢<br>換個日期或放寬程度試試</div>';
+    return;
+  }
+  list.innerHTML = ms.map(m =>
     '<div class="match-card">' +
       '<h4>🏸 ' + m.venue + '</h4>' +
-      '<div class="meta">' + m.date + ' ' + m.time + ' · ' + m.level + ' · 主揪 ' + m.host + '</div>' +
-      '<div style="margin-top:6px;font-size:12px">缺 <b style="color:var(--accent)">' + m.need + '</b> 人，已 ' + m.have + ' 人 · 每人 NT$' + m.price + '</div>' +
+      '<div class="meta">' + m.date.slice(5).replace('-', '/') + ' ' + m.time + ' · 主揪 ' + m.host + '</div>' +
+      '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
+        levelBadge(m.levelNum) +
+        '<span style="font-size:12px">缺 <b style="color:var(--accent)">' + m.need + '</b> 人，已 ' + m.have + ' 人 · 每人 NT$' + m.price + '</span>' +
+      '</div>' +
       '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + m.note + '</div>' +
       '<button class="btn full" style="margin-top:8px" onclick="alert(\'已送出加入申請（MVP 示範）\')">加入臨打</button>' +
     '</div>').join('');
@@ -314,7 +447,6 @@ function renderDetail() {
     '<div class="row"><span>類型</span><span>' + v.type + '</span></div>' +
     '<div class="row"><span>營業時間</span><span>' + v.open + '</span></div>' +
     '<div class="row"><span>價格</span><span>' + (v.price == null ? '未公開，請電洽場館' : 'NT$' + v.price + ' / 小時') + '</span></div>' +
-    '<div class="row"><span>建議程度</span><span>' + v.level + '</span></div>' +
     '<div class="row"><span>電話</span><span>' + (v.phone || '—') + '</span></div>' +
     '<div class="row"><span>離峰特價</span><span>' + (v.offpeak ? '有' : '無') + '</span></div>' +
     '<div class="row"><span>查詢日期</span><span>' + (date || '今日') + '</span></div>' +
@@ -332,6 +464,10 @@ function switchTab(tab) {
   currentTab = tab;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
   $('filters').style.display = (tab === 'venues') ? '' : 'none';
+  $('matchFilters').style.display = (tab === 'matches') ? '' : 'none';
+  $('headVenues').classList.toggle('off', tab !== 'venues');
+  $('headMatches').classList.toggle('on', tab === 'matches');
+  if (tab === 'matches') updateLevelChip();
   renderList();
 }
 
@@ -340,11 +476,120 @@ function onDateChange() {
   renderMarkers();
 }
 
+function applyQuery() {
+  onDateChange();
+  const d = $('datePicker').value;
+  const dText = d ? d.slice(5).replace('-', '/') : '今日';
+  let msg = '已更新 ' + dText;
+  if (currentTab === 'matches') {
+    const ms = filteredMatches();
+    msg += ' · ' + ms.length + ' 場臨打';
+  } else if (currentTab === 'venues') {
+    msg += ' · ' + filteredVenues().length + ' 間場館';
+  }
+  showToast(msg);
+}
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
 function setToday() {
   $('datePicker').value = today;
   onDateChange();
+  showToast('已切回今天 ' + today.slice(5).replace('-', '/'));
 }
 
+/* ---------- 程度測驗 ---------- */
+function getUserLevel() {
+  const n = parseInt(localStorage.getItem('bm_level_v1') || '', 10);
+  return n >= 1 && n <= 15 ? n : null;
+}
+
+function updateLevelChip() {
+  const n = getUserLevel();
+  const chip = $('myLevelChip');
+  if (!n) { chip.textContent = '未設定'; chip.style.color = 'var(--muted)'; return; }
+  const lv = LEVELS[n];
+  chip.textContent = 'Lv.' + n + ' ' + lv.band;
+  chip.style.color = BAND_COLOR[lv.band];
+}
+
+function openQuiz() {
+  quizAnswers = {};
+  renderQuiz();
+  $('quizModal').classList.add('show');
+}
+
+function closeQuiz() {
+  $('quizModal').classList.remove('show');
+}
+
+function renderQuiz() {
+  const answered = Object.keys(quizAnswers).length;
+  const done = answered === QUESTIONS.length;
+  let html = '<h2>🏸 10 題找出你的程度</h2>' +
+    '<div class="hint">依台灣羽球推廣協會分級表設計，約 1 分鐘。已答 ' + answered + ' / 10 題。</div>';
+  if (!done) {
+    html += QUESTIONS.map((q, i) =>
+      '<div class="q"><p>' + (i + 1) + '. ' + q.q + '</p>' +
+        q.o.map((o, oi) =>
+          '<label><input type="radio" name="q' + i + '" value="' + (oi + 1) + '"' +
+          (quizAnswers[i] === oi + 1 ? ' checked' : '') +
+          ' onchange="pickAnswer(' + i + ',' + (oi + 1) + ')">' + o + '</label>'
+        ).join('') +
+      '</div>').join('') +
+      '<div style="display:flex;gap:8px;margin-top:6px">' +
+        '<button class="btn secondary" style="flex:1" onclick="closeQuiz()">取消</button>' +
+        '<button class="btn" style="flex:2;opacity:' + (done ? 1 : .55) + '" ' + (done ? '' : 'disabled') + ' onclick="finishQuiz()">看結果</button>' +
+      '</div>';
+  } else {
+    const sum = Object.values(quizAnswers).reduce((a, b) => a + b, 0);
+    const level = Math.max(1, Math.min(15, Math.round(1 + (sum - 10) * 14 / 30)));
+    const lv = LEVELS[level];
+    const color = BAND_COLOR[lv.band];
+    html += '<div class="result-level" style="color:' + color + '">Lv.' + level + '</div>' +
+      '<div class="result-band">' + lv.band + '</div>' +
+      '<div class="result-desc">' + lv.desc + '</div>' +
+      '<div class="result-desc">建議找 <b style="color:var(--text)">Lv.' + Math.max(1, level - 2) + '–' + Math.min(15, level + 2) + '</b> 的臨打場次，程度最接近。</div>' +
+      '<button class="btn full" style="margin-top:8px" onclick="useMyLevel()">用這個程度找臨打</button>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+        '<button class="btn secondary" style="flex:1" onclick="openQuiz()">重新測驗</button>' +
+        '<button class="btn secondary" style="flex:1" onclick="closeQuiz()">關閉</button>' +
+      '</div>';
+    localStorage.setItem('bm_level_v1', String(level));
+    updateLevelChip();
+  }
+  $('quizBody').innerHTML = html;
+}
+
+function pickAnswer(i, v) {
+  quizAnswers[i] = v;
+  renderQuiz();
+}
+
+function finishQuiz() {
+  if (Object.keys(quizAnswers).length !== QUESTIONS.length) {
+    showToast('還有題目沒回答');
+    return;
+  }
+  renderQuiz();
+}
+
+function useMyLevel() {
+  closeQuiz();
+  const n = getUserLevel();
+  if (!n) return;
+  $('matchLevel').value = 'near';
+  switchTab('matches');
+  showToast('已用 Lv.' + n + ' ±2 篩選臨打');
+}
+
+/* ---------- 資料載入 ---------- */
 function loadData() {
   fetch('venues.json?v=' + Date.now())
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -359,7 +604,8 @@ function loadData() {
     });
 }
 
-$('datePicker').value = today;
+$('datePicker').value = '';
+updateLevelChip();
 loadData();
 </script>
 </body>
