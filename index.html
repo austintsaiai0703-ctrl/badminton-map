@@ -25,6 +25,16 @@
   .date-bar { padding:8px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; flex-shrink:0; }
   .date-bar label { font-size:12px; color:var(--muted); white-space:nowrap; }
   .date-bar input { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:6px 8px; border-radius:6px; font-size:13px; flex:1; }
+  /* 深色底日期欄：白色 24px 日曆圖示（取代瀏覽器原生黑色小圖示） */
+  input[type=date] { color-scheme:dark; }
+  input[type=date]::-webkit-calendar-picker-indicator {
+    -webkit-appearance:none; appearance:none;
+    width:24px; height:24px; min-width:24px;
+    padding:0; margin:0 2px 0 6px;
+    background:transparent url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6edf3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4M3 11h18'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+    opacity:.95; cursor:pointer;
+  }
+  input[type=date]::-webkit-calendar-picker-indicator:hover { opacity:1; }
   .filters { padding:12px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
   .filters input,.filters select { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:8px 10px; border-radius:6px; font-size:13px; width:100%; }
   .filters .row { display:flex; gap:8px; }
