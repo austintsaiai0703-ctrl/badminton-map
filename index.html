@@ -25,6 +25,11 @@
   .date-bar { padding:8px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; flex-shrink:0; }
   .date-bar label { font-size:12px; color:var(--muted); white-space:nowrap; }
   .date-bar input { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:6px 8px; border-radius:6px; font-size:13px; flex:1; }
+  .date-bar input[type="date"], .match-filters input[type="date"] { color-scheme:dark; }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    width:24px; height:24px; opacity:1; cursor:pointer; padding:0;
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>") center/24px 24px no-repeat;
+  }
   /* 深色底日期欄：白色 24px 日曆圖示（取代瀏覽器原生黑色小圖示） */
   input[type=date] { color-scheme:dark; }
   input[type=date]::-webkit-calendar-picker-indicator {
@@ -177,7 +182,7 @@
         </select>
       </div>
       <div class="row">
-        <select id="filterTime" onchange="renderList()">
+        <select id="filterTime" onchange="onTimeChange()">
           <option value="">所有時段</option>
           <option value="morning">上午</option>
           <option value="afternoon">下午</option>
@@ -223,7 +228,7 @@
 
     <div class="stats" id="stats"></div>
     <div class="list" id="list"><div class="empty">載入場館資料中…</div></div>
-    <div class="note">價格為公開資訊整理；有標示「價格來源」者已於 2026-12-04 核對官方收費頁，其餘待續查。標「起」者為離峰價，尖峰另計；標「洽詢」者場館未公開場地費。空場時段為示意，尚未串接場館即時預約系統。程度分級依台灣羽球推廣協會 1–18 級制，本頁臨打使用 1–15 級。</div>
+    <div class="note">價格為公開資訊整理；有標示「價格來源」者已核對官方收費頁，其餘待續查。切換時段會顯示該時段價格：晚上與假日為尖峰、白天為離峰，同時有兩種價格者顯示「離峰–尖峰」區間。標「洽詢」者場館未公開場地費。空場時段為示意，尚未串接場館即時預約系統。程度分級依台灣羽球推廣協會 1–18 級制，本頁臨打使用 1–15 級。</div>
   </div>
   <div class="map-wrap">
     <div id="map"></div>
@@ -582,10 +587,47 @@ function hasPriceRange(v) {
   return v.priceOffPeak != null && v.pricePeak != null && v.pricePeak !== v.priceOffPeak;
 }
 
-function priceText(v, suffix) {
-  const p = priceMin(v);
-  if (p == null) return '場地費洽詢';
-  return 'NT$' + p + (hasPriceRange(v) ? ' 起' : '') + (suffix || '');
+function isWeekendDate(dateStr) {
+  if (!dateStr) return false;
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return false;
+  return d.getDay() === 0 || d.getDay() === 6;
+}
+
+/* 所選時段是不是尖峰：晚上一律尖峰；假日（六日）全天尖峰。
+   只有同時有離峰與尖峰價的場館才適用。 */
+function isPeakSlot(bucket, dateStr) {
+  if (!bucket) return false;
+  return bucket === 'evening' || isWeekendDate(dateStr);
+}
+
+function priceFor(v, bucket, dateStr) {
+  if (v.priceOffPeak == null && v.pricePeak == null) return v.price;
+  if (isPeakSlot(bucket, dateStr) && v.pricePeak != null) return v.pricePeak;
+  if (!isPeakSlot(bucket, dateStr) && v.priceOffPeak != null) return v.priceOffPeak;
+  return priceMin(v);
+}
+
+function priceText(v, suffix, bucket, dateStr) {
+  if (v.priceOffPeak == null && v.pricePeak == null) {
+    if (v.price == null) return '場地費洽詢';
+    return 'NT$' + v.price + (suffix || '');
+  }
+  if (bucket) {
+    const p = priceFor(v, bucket, dateStr);
+    if (p == null) return '場地費洽詢';
+    return 'NT$' + p + (suffix || '') + (isPeakSlot(bucket, dateStr) ? ' 尖峰' : ' 離峰');
+  }
+  if (hasPriceRange(v)) return 'NT$' + v.priceOffPeak + '–' + v.pricePeak + (suffix || '');
+  return 'NT$' + priceMin(v) + (suffix || '') + (v.pricePeak != null || v.priceOffPeak != null ? ' 起' : '');
+}
+
+const TIME_LABEL = { morning: '上午', afternoon: '下午', evening: '晚上' };
+function timeBasisText(bucket, dateStr) {
+  if (!bucket) return '';
+  if (bucket === 'evening') return '晚上尖峰價';
+  if (isWeekendDate(dateStr)) return '假日尖峰價';
+  return '白天離峰價';
 }
 
 function timeBucket(t) {
@@ -620,6 +662,7 @@ function renderMarkers() {
   Object.values(markers).forEach(m => map.removeLayer(m));
   Object.keys(markers).forEach(k => delete markers[k]);
   const date = $('datePicker').value;
+  const time = $('filterTime').value;
   VENUES.forEach(v => {
     const color = markerColor(v, date);
     const icon = L.divIcon({
@@ -629,7 +672,7 @@ function renderMarkers() {
     const m = L.marker([v.lat, v.lng], { icon }).addTo(map);
     m.bindPopup(
       '<b>' + v.name + '</b><br>' + v.addr +
-      '<br>' + priceText(v, '/小時') +
+      '<br>' + priceText(v, '/小時', time, date) +
       '<br><button onclick="selectVenue(' + v.id + ')" style="margin-top:6px;padding:4px 8px;border:none;border-radius:4px;background:#22c55e;color:#000;cursor:pointer;font-weight:600">查看詳情</button>'
     );
     m.on('click', () => selectVenue(v.id));
@@ -645,7 +688,7 @@ function filteredVenues() {
   const date = $('datePicker').value;
   return VENUES.filter(v => {
     if (q && !v.name.toLowerCase().includes(q) && !v.addr.toLowerCase().includes(q)) return false;
-    if (price && (priceMin(v) == null || priceMin(v) > parseInt(price, 10))) return false;
+    if (price && (priceFor(v, time, date) == null || priceFor(v, time, date) > parseInt(price, 10))) return false;
     const slots = getDateSlots(v, date);
     if (time && !slots.some(s => s.a && timeBucket(s.t) === time)) return false;
     if (avail === 'avail' && !slots.some(s => s.a)) return false;
@@ -660,19 +703,22 @@ function renderList() {
   if (currentTab === 'venues') {
     const vs = filteredVenues();
     const date = $('datePicker').value;
+    const time = $('filterTime').value;
     const availCount = vs.filter(v => getDateSlots(v, date).some(s => s.a)).length;
     $('stats').innerHTML = '顯示 <b>' + vs.length + '</b> / ' + VENUES.length +
-      ' 場館 · 有空場 <b>' + availCount + '</b> · ' + (date ? date.slice(5).replace('-', '/') : '今日');
+      ' 場館 · 有空場 <b>' + availCount + '</b> · ' + (date ? date.slice(5).replace('-', '/') : '今日') +
+      (time ? ' · 價格顯示 <b>' + timeBasisText(time, date) + '</b>' : '');
     if (!vs.length) { list.innerHTML = '<div class="empty">沒有符合的場館</div>'; return; }
     list.innerHTML = vs.map(v => {
       const slots = getDateSlots(v, date);
       const free = slots.reduce((n, s) => n + s.c, 0);
+      const pv = priceFor(v, time, date);
       return '<div class="card ' + (selectedId === v.id ? 'selected' : '') + '" onclick="selectVenue(' + v.id + ')">' +
         '<h3>' + v.name + '</h3>' +
         '<div class="meta">' +
-          (priceMin(v) == null
+          (pv == null
             ? '<span class="badge ask">場地費洽詢</span>'
-            : '<span class="badge price">' + priceText(v, '/時') + '</span>') +
+            : '<span class="badge price">' + priceText(v, '/時', time, date) + '</span>') +
           (free > 0 ? '<span class="badge open">空 ' + free + ' 場</span>' : '<span class="badge full">已滿</span>') +
           (v.offpeak ? '<span class="badge off">離峰特價</span>' : '') +
           (date ? '<span class="badge date">' + date.slice(5).replace('-', '/') + '</span>' : '') +
@@ -711,6 +757,7 @@ function renderDetail() {
   const v = VENUES.find(x => x.id === selectedId);
   if (!v) { list.innerHTML = '<div class="empty">找不到場館</div>'; return; }
   const date = $('datePicker').value;
+  const time = $('filterTime').value;
   const slots = getDateSlots(v, date);
   const free = slots.reduce((n, s) => n + s.c, 0);
   $('stats').innerHTML = v.name;
@@ -723,6 +770,8 @@ function renderDetail() {
       ? '<div class="row"><span>離峰</span><span>NT$' + v.priceOffPeak + ' / 小時</span></div>' +
         '<div class="row"><span>尖峰</span><span>NT$' + v.pricePeak + ' / 小時</span></div>'
       : '<div class="row"><span>價格</span><span>' + (priceMin(v) == null ? '未公開，請電洽場館' : 'NT$' + priceMin(v) + ' / 小時') + '</span></div>') +
+    (time && (v.priceOffPeak != null || v.pricePeak != null)
+      ? '<div class="row"><span>所選時段（' + TIME_LABEL[time] + '）</span><span>NT$' + priceFor(v, time, date) + ' / 小時 · ' + (isPeakSlot(time, date) ? '尖峰' : '離峰') + '</span></div>' : '') +
     (v.priceNote ? '<div class="row"><span>價格備註</span><span>' + v.priceNote + '</span></div>' : '') +
     (v.priceSource ? '<div class="row"><span>價格來源</span><span><a href="' + v.priceSource + '" target="_blank" rel="noopener" style="color:var(--accent2)">官方收費頁</a></span></div>' : '') +
     (v.priceChecked ? '<div class="row"><span>價格查核</span><span>' + v.priceChecked + '</span></div>' : '') +
@@ -751,6 +800,11 @@ function switchTab(tab) {
 function onDateChange() {
   renderList();
   renderMarkers();
+}
+
+function onTimeChange() {
+  renderMarkers();
+  renderList();
 }
 
 function setToday() {
