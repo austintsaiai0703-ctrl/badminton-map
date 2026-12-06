@@ -228,7 +228,7 @@
 
     <div class="stats" id="stats"></div>
     <div class="list" id="list"><div class="empty">載入場館資料中…</div></div>
-    <div class="note">價格為公開資訊整理；有標示「價格來源」者已核對官方收費頁，其餘待續查。切換時段會顯示該時段價格：晚上與假日為尖峰、白天為離峰，同時有兩種價格者顯示「離峰–尖峰」區間；標「單一價」者官網只公布單一費率、未分時段。標「洽詢」者場館未公開場地費。空場時段為示意，尚未串接場館即時預約系統。程度分級依台灣羽球推廣協會 1–18 級制，本頁臨打使用 1–15 級。</div>
+    <div class="note">價格為公開資訊整理；有標示「價格來源」者已核對官方收費頁，其餘待續查。切換時段會顯示該時段價格：晚上與假日為尖峰、白天為離峰，同時有兩種價格者顯示「離峰–尖峰」區間。標「洽詢」者場館未公開場地費。空場時段為示意，尚未串接場館即時預約系統。程度分級依台灣羽球推廣協會 1–18 級制，本頁臨打使用 1–15 級。</div>
   </div>
   <div class="map-wrap">
     <div id="map"></div>
@@ -602,15 +602,14 @@ function isPeakSlot(bucket, dateStr) {
 }
 
 function priceFor(v, bucket, dateStr) {
-  if (v.priceOffPeak == null && v.pricePeak == null && v.pricePeakWeekend == null) return v.price;
-  if (bucket && isWeekendDate(dateStr) && v.pricePeakWeekend != null) return v.pricePeakWeekend;
+  if (v.priceOffPeak == null && v.pricePeak == null) return v.price;
   if (isPeakSlot(bucket, dateStr) && v.pricePeak != null) return v.pricePeak;
   if (!isPeakSlot(bucket, dateStr) && v.priceOffPeak != null) return v.priceOffPeak;
   return priceMin(v);
 }
 
 function priceText(v, suffix, bucket, dateStr) {
-  if (v.priceOffPeak == null && v.pricePeak == null && v.pricePeakWeekend == null) {
+  if (v.priceOffPeak == null && v.pricePeak == null) {
     if (v.price == null) return '場地費洽詢';
     return 'NT$' + v.price + (suffix || '');
   }
@@ -720,9 +719,8 @@ function renderList() {
           (pv == null
             ? '<span class="badge ask">場地費洽詢</span>'
             : '<span class="badge price">' + priceText(v, '/時', time, date) + '</span>') +
-          (time && pv != null && v.pricePeak == null && v.priceOffPeak == null && v.pricePeakWeekend == null ? '<span class="badge ask">單一價</span>' : '') +
           (free > 0 ? '<span class="badge open">空 ' + free + ' 場</span>' : '<span class="badge full">已滿</span>') +
-          (v.offpeak ? '<span class="badge off">離峰特價</span>' : '') +
+          (v.offpeak && (v.priceOffPeak != null || v.pricePeak != null) ? '<span class="badge off">離峰特價</span>' : '') +
           (date ? '<span class="badge date">' + date.slice(5).replace('-', '/') + '</span>' : '') +
         '</div>' +
         '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + v.addr + '</div>' +
@@ -772,7 +770,6 @@ function renderDetail() {
       ? '<div class="row"><span>離峰</span><span>NT$' + v.priceOffPeak + ' / 小時</span></div>' +
         '<div class="row"><span>尖峰</span><span>NT$' + v.pricePeak + ' / 小時</span></div>'
       : '<div class="row"><span>價格</span><span>' + (priceMin(v) == null ? '未公開，請電洽場館' : 'NT$' + priceMin(v) + ' / 小時') + '</span></div>') +
-    (v.pricePeakWeekend != null ? '<div class="row"><span>假日尖峰</span><span>NT$' + v.pricePeakWeekend + ' / 小時</span></div>' : '') +
     (time && (v.priceOffPeak != null || v.pricePeak != null)
       ? '<div class="row"><span>所選時段（' + TIME_LABEL[time] + '）</span><span>NT$' + priceFor(v, time, date) + ' / 小時 · ' + (isPeakSlot(time, date) ? '尖峰' : '離峰') + '</span></div>' : '') +
     (v.priceNote ? '<div class="row"><span>價格備註</span><span>' + v.priceNote + '</span></div>' : '') +
